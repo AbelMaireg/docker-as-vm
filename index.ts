@@ -1,5 +1,4 @@
 const server = Bun.serve({
-    // `routes` requires Bun v1.2.3+
     routes: {
         "/api/status": new Response("OK"),
 
@@ -14,16 +13,11 @@ const server = Bun.serve({
                 return Response.json({ created: true, body });
             },
         },
-
-        "/api/*": Response.json({ message: "Not found" }, { status: 404 }),
-
-        "/blog/hello": Response.redirect("/blog/hello/world"),
     },
 
-    fetch(req) {
+    fetch(_req) {
         return new Response("Not Found", { status: 404 });
     },
 });
 
 console.log(`Server running at ${server.url}`);
-
