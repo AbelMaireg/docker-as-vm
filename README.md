@@ -105,8 +105,8 @@ CMD service nginx start && bun run /app/index.ts & /usr/sbin/sshd -D
 ### **1. Clone the Repository**
 
 ```bash
-git clone https://github.com/your-username/docker-security-vm.git
-cd docker-security-vm
+git clone https://github.com/AbelMaireg/docker-as-vm.git
+cd docker-as-vm
 ```
 
 ### **2. Build and Run**
