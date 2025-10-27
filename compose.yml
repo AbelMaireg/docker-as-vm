@@ -6,9 +6,36 @@ networks:
         - subnet: 172.18.0.0/16
           gateway: 172.18.0.1
 services:
-  vm:
+  router:
+    image: nginx:1.29
+    networks:
+      web-net:
+        ipv4_address: 172.18.0.99
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - server
+  server:
     build:
-      dockerfile: Dockerfile
+      dockerfile: server.Dockerfile
     networks:
       web-net:
         ipv4_address: 172.18.0.100
+  client:
+    build:
+      dockerfile: client.Dockerfile
+    tty: true
+    stdin_open: true
+    networks:
+      web-net:
+        ipv4_address: 172.18.0.101
+  attacker:
+    build:
+      dockerfile: attacker.Dockerfile
+    tty: true
+    stdin_open: true
+    networks:
+      web-net:
+        ipv4_address: 172.18.0.102
+    volumes:
+      - ./scans:/home/me/scans

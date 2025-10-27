@@ -1,46 +1,44 @@
-# 🧩 Docker Virtual Machine Setup for Computer Security Projects
+## 🧠 Docker Virtual Network Lab — Client–Server–Router–Attacker Setup
 
-This repository contains a **Docker-based virtual machine setup** designed for running **computer security experiments** — specifically tools like **Nmap** and **Wireshark** — inside an isolated and configurable environment.
+This repository defines a **virtualized network environment** for computer security and networking experiments.
+It simulates a small-scale network with isolated containers acting as a **client**, **server**, **router**, and **attacker** — all connected through a custom Docker bridge network.
 
-The container emulates a small Debian-based virtual machine with:
+The setup is ideal for testing:
 
-* **Nginx** for hosting a simple web interface
-* **OpenSSH** for remote access
-* **Bun** for running lightweight server-side scripts
-* Custom network configuration for controlled traffic analysis
-
----
-
-## 🚀 Overview
-
-The goal of this setup is to create a **virtualized lab environment** for experimenting with **network scanning and packet analysis** tools safely — without affecting the host system or external network.
-
-Inside this environment, you can:
-
-* Use **Nmap** to perform port scanning and service discovery.
-* Capture and inspect packets with **Wireshark** from your host.
-* Access the container remotely via **SSH**.
-* Run a small **Bun web API** for testing HTTP requests and server responses.
+* Network routing and HTTP proxying (via Nginx)
+* Web service communication (via Bun)
+* Service discovery, OS fingerprinting, and vulnerability scanning using Nmap
+* Simulated penetration testing in a controlled environment
 
 ---
 
-## 🧱 Project Structure
+### 📂 Project Structure
 
 ```
 .
-├── compose.yml           # Docker Compose setup with custom bridge network
-├── Dockerfile            # Defines the Debian-based "virtual machine"
-├── index.html            # Default Nginx homepage
-└── index.ts              # Bun web server for API testing
+├── compose.yml
+├── nginx.conf
+├── server.Dockerfile
+├── client.Dockerfile
+├── attacker.Dockerfile
+├── index.ts
+└── scans/                # Directory where attacker stores scan results
 ```
 
 ---
 
-## ⚙️ Components Explained
+### 🕸️ Network Topology
 
-### **1. Docker Network**
+All containers are connected through the **`web-net`** custom bridge network.
 
-The container runs inside a custom **bridge network** called `web-net`:
+| Container    | Role                                       | IP Address     | Description                                     |
+| ------------ | ------------------------------------------ | -------------- | ----------------------------------------------- |
+| **router**   | NGINX reverse proxy                        | `172.18.0.99`  | Routes client requests to the server            |
+| **server**   | Web application server (Bun + Nginx + SSH) | `172.18.0.100` | Hosts an HTTP API and serves web content        |
+| **client**   | Simulated user machine                     | `172.18.0.101` | Sends HTTP requests to router/server            |
+| **attacker** | Security testing node                      | `172.18.0.102` | Performs reconnaissance and vulnerability scans |
+
+**Network definition (compose.yml):**
 
 ```yaml
 networks:
@@ -52,142 +50,180 @@ networks:
           gateway: 172.18.0.1
 ```
 
-The container has a **static IP (172.18.0.100)** so you can easily target it with Nmap or connect via SSH.
-
 ---
 
-### **2. Dockerfile Highlights**
+### ⚙️ Services Overview
 
-* Based on **Debian (latest)**
-* Installs **Nginx**, **OpenSSH**, and **Bun** runtime
-* Creates a user `me` with password `secret` for SSH access
-* Serves both a static webpage and a Bun-based HTTP API
+#### 🧩 Router — `nginx:1.29`
 
-You can modify the username and password at build time:
+* Acts as a **reverse proxy** between the client and server.
+* Defined in [`nginx.conf`](./nginx.conf).
+* Forwards:
+
+  * `/` → `http://172.18.0.100`
+  * `/bun/*` → `http://172.18.0.100:3000` (Bun app)
+
+Example:
 
 ```bash
-docker compose build --build-arg USERNAME=myuser --build-arg USERPASS=mypass
-```
-
----
-
-### **3. Bun Web Server (`index.ts`)**
-
-A minimal API built with [Bun](https://bun.sh/) runs on port **3000**.
-It supports routes like:
-
-* `GET /api/status` → returns `"OK"`
-* `GET /users/:id` → returns `"Hello User <id>!"`
-* `GET/POST /api/posts` → simple mock endpoint
-
-This can be used to test network requests, responses, and latency with tools like **curl**, **Nmap**, or **Wireshark**.
-
----
-
-### **4. Services Started in the Container**
-
-When the container starts, it runs:
-
-* **Nginx** on port **80**
-* **SSH daemon** on port **22**
-* **Bun server** on port **3000**
-
-All services run concurrently via:
-
-```bash
-CMD service nginx start && bun run /app/index.ts & /usr/sbin/sshd -D
+curl http://172.18.0.99/bun/api/status
+# → routed internally to http://172.18.0.100:3000/api/status
 ```
 
 ---
 
-## 🐳 Getting Started
+#### 💻 Server — `server.Dockerfile`
 
-### **1. Clone the Repository**
+* Debian-based image running:
 
-```bash
-git clone https://github.com/AbelMaireg/docker-as-vm.git
-cd docker-as-vm
+  * **Nginx**
+  * **OpenSSH Server**
+  * **Bun Runtime** (for backend API)
+* Exposes ports **80**, **22**, and **3000**
+* Hosts a Bun app (`index.ts`) providing REST-style routes:
+
+```ts
+"/api/status" → "OK"
+"/users/:id" → dynamic user response
+"/api/posts" → accepts POST JSON
 ```
 
-### **2. Build and Run**
-
-Simply run:
+To test from client or host:
 
 ```bash
-docker compose up --build
+curl http://172.18.0.100/api/status
+# OR through router
+curl http://172.18.0.99/bun/api/status
 ```
-
-This will:
-
-* Build the Debian-based virtual machine
-* Create the custom bridge network
-* Launch Nginx, SSH, and Bun
 
 ---
 
-## 🔍 Testing the Environment
+#### 🧠 Client — `client.Dockerfile`
 
-### **1. Access Web Interface**
+* Lightweight Debian container with **curl** installed.
+* Used for making test requests and observing routing behavior.
+* Example:
 
-Visit:
-
-```
-http://172.18.0.100
-```
-
-### **2. SSH into the Container**
-
-```bash
-ssh me@172.18.0.100
-# password: secret
-```
-
-### **3. Scan the VM with Nmap**
-
-From your host:
-
-```bash
-nmap 172.18.0.100
-```
-
-You should see open ports for **22 (SSH)**, **80 (HTTP)**, and **3000 (Bun)**.
-
-### **4. Analyze Traffic with Wireshark**
-
-* Start Wireshark on your host machine.
-* Select the Docker bridge interface (`br-...`).
-* Filter by IP or protocol:
-
-  ```
-  ip.addr == 172.18.0.100
+  ```bash
+  curl http://172.18.0.99
+  curl http://172.18.0.99/bun/api/status
   ```
 
 ---
 
-## 🧠 Example Use Cases
+#### 🧨 Attacker — `attacker.Dockerfile`
 
-* Simulate **network penetration testing** on a controlled local environment.
-* Study **port scanning behavior** and packet signatures using Wireshark.
-* Test custom security scripts or web scanners safely.
-* Practice **incident response and packet analysis** workflows.
+* Debian-based security node for **network reconnaissance**.
+* Tools preinstalled:
 
----
-
-## ⚠️ Security Notice
-
-> This setup is intended for **educational and research purposes only**.
-> Do **not** expose this container to the public internet or run it on production servers.
+  * `nmap` – network and service scanning
+  * `iproute2`, `tcpdump`, `curl` – utilities for packet inspection and testing
+* Mounts `./scans` for saving results.
 
 ---
 
-## 🧾 License
+### 🧰 Setup & Run
 
-This project is open source under the **MIT License**.
-Feel free to fork, modify, and experiment for your own security research.
+1. **Build and start the lab**
+
+   ```bash
+   docker compose up --build
+   ```
+
+2. **Access any container interactively**
+
+   ```bash
+   docker exec -it css-project-client bash
+   docker exec -it css-project-server bash
+   docker exec -it css-project-attacker bash
+   ```
+
+3. **Stop the lab**
+
+   ```bash
+   docker compose down
+   ```
 
 ---
 
-## 👨‍💻 Author
+### 🔍 Network Scanning & Analysis (from Attacker)
 
-**Abel Gebremichael**
-*"Built this Docker VM as part of a computer security project"* 😄
+The **attacker** container can be used to perform comprehensive scans against the internal network.
+
+#### 1. Discover live hosts
+
+```bash
+nmap -sn 172.18.0.0/24 -oG /home/me/scans/discovered.gnmap
+grep Up /home/me/scans/discovered.gnmap
+```
+
+#### 2. Full service + OS + vulnerability scan
+
+```bash
+nmap -p- -sS -sV -O --osscan-guess --script "default,vuln,vulners" \
+  -oA /home/me/scans/full-172.18.0.100 172.18.0.100
+```
+
+#### 3. Analyze results
+
+* `-sV` → service and version detection
+* `-O` → OS fingerprinting
+* `--script vuln,vulners` → detect known vulnerabilities (CVE-based)
+* Outputs are stored in `/home/me/scans/` (mounted to `./scans/` on the host)
+
+---
+
+### 🧩 Example: Simulated Test Flow
+
+1. Client sends request → `curl http://172.18.0.99/bun/api/status`
+2. Router proxies it to → `172.18.0.100:3000/api/status`
+3. Server (Bun) responds with `"OK"`
+4. Attacker scans → discovers open ports and detects OS
+
+---
+
+### ⚠️ Ethical Use Notice
+
+> This environment is **for educational and research purposes only**.
+> Do not use these tools or configurations to scan or attack networks you do not own or control.
+> The included Nmap vulnerability scripts are designed for **authorized penetration testing** in a sandboxed environment.
+
+---
+
+### 🧾 Summary
+
+| Component    | Purpose                    | Key Tools                 |
+| ------------ | -------------------------- | ------------------------- |
+| **Router**   | Routes and proxies traffic | Nginx                     |
+| **Server**   | Hosts Bun web app & SSH    | Nginx, Bun, OpenSSH       |
+| **Client**   | Simulated user requests    | curl                      |
+| **Attacker** | Network reconnaissance     | Nmap, tcpdump             |
+| **Network**  | Shared Docker bridge       | Custom IPAM 172.18.0.0/16 |
+
+---
+
+### ✅ Example Output (Expected)
+
+```bash
+➜ docker exec -it css-project-client curl http://172.18.0.99/bun/api/status
+OK
+
+➜ docker exec -it css-project-attacker nmap -sV 172.18.0.100
+PORT     STATE SERVICE VERSION
+22/tcp   open  ssh     OpenSSH 8.9p1 Ubuntu
+80/tcp   open  http    nginx 1.29.0
+3000/tcp open  http    Bun server
+```
+
+---
+
+### 🧱 Author’s Note
+
+This setup provides a controlled, reproducible environment for exploring:
+
+* Docker networking and IP-based routing
+* HTTP proxying and reverse proxy configuration
+* Vulnerability scanning techniques
+* Secure coding and service hardening practices
+
+It serves as a great **hands-on lab for Computer Security and Networking courses**.

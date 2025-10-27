@@ -5,6 +5,7 @@ node_modules
 out
 dist
 *.tgz
+scans
 
 # code coverage
 coverage
